@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0
+#
+# Out-of-tree build for usb_f_uvcbulk: a copy of the in-kernel USB Video Class
+# gadget function (usb_f_uvc) patched for bulk streaming endpoints, registered
+# under the configfs function name "uvcbulk" so it can coexist with the stock
+# isochronous-only usb_f_uvc module.
+
+obj-m += usb_f_uvcbulk.o
+
+usb_f_uvcbulk-y := drivers/usb/gadget/function/f_uvc.o \
+		   drivers/usb/gadget/function/uvc_configfs.o \
+		   drivers/usb/gadget/function/uvc_queue.o \
+		   drivers/usb/gadget/function/uvc_v4l2.o \
+		   drivers/usb/gadget/function/uvc_video.o
+
+ccflags-y += -I$(src)/drivers/usb/gadget/function

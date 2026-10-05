@@ -1,0 +1,18 @@
+# Windows Camera Service MSI and extracted payloads
+hcs-core-win-x64_*.msi
+msi-extract/
+downloads/
+fwupd/
+
+# Reverse-engineering artifacts (large IDA inputs, databases, decomp dumps)
+re/binaries/
+re/out/
+re/.venv/
+
+# Python cruft
+__pycache__/
+*.pyc
+
+# Sample captures
+screenshots/
+v10-live.jpg

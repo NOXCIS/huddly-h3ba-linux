@@ -1,0 +1,20 @@
+[Unit]
+Description=Huddly H3BA virtual webcam relay (RTSP -> /dev/video10)
+Documentation=file:///usr/local/lib/huddly-h3ba/README.md
+# The Huddly Camera Service equivalent: keeps the IP camera exposed as a
+# normal webcam device whenever the H3BA adapter is plugged in.
+After=network.target NetworkManager.service systemd-networkd.service
+Wants=network.target
+
+[Service]
+Type=simple
+RuntimeDirectory=huddly-h3ba
+ExecStart=/usr/bin/python3 /usr/local/lib/huddly-h3ba/h3ba-relay-supervisor.py
+Environment=H3BA_WIDTH=1920
+Environment=H3BA_HEIGHT=1080
+Environment=H3BA_FPS=30
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

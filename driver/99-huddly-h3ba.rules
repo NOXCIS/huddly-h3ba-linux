@@ -1,0 +1,17 @@
+# Huddly H3BA USB-to-PoE adapter (2bd9:ba5e) = Microchip LAN7800.
+# Bind it to the in-kernel lan78xx driver and give the interface a stable
+# name so NetworkManager/systemd-networkd config cannot land on the wrong
+# USB NIC when other adapters are plugged in.
+
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2bd9", ATTR{idProduct}=="ba5e", \
+  RUN+="/sbin/modprobe lan78xx", \
+  RUN+="/bin/sh -c 'echo 2bd9 ba5e > /sys/bus/usb/drivers/lan78xx/new_id 2>/dev/null || true'"
+
+ACTION=="add", SUBSYSTEM=="net", ATTRS{idVendor}=="2bd9", ATTRS{idProduct}=="ba5e", NAME="huddly0"
+
+# Virtual UVC camera (usb_f_uvcbulk on dummy_hcd). USB autosuspend freezes
+# dummy_hcd's transfer timer mid-stream (URBs stay queued, no data moves),
+# so hold the virtual bus awake whenever the camera exists.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="2bd9", ATTR{idProduct}=="ba60", \
+  ATTR{power/control}="on"
+

@@ -1,0 +1,14 @@
+[connection]
+id=huddly-h3ba
+type=ethernet
+autoconnect=true
+interface-name=huddly0
+
+[ethernet]
+
+[ipv4]
+method=manual
+address1=169.254.1.1/16
+
+[ipv6]
+method=disabled

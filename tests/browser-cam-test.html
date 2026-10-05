@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>H3BA camera test</title>
+<style>body{background:#111;color:#9f9;font-family:sans-serif;text-align:center}
+video{max-width:90vw;border:2px solid #4c4}#status{font-size:1.2em;padding:1em}
+#snapshot{display:none;margin:1em auto;max-width:90vw;border:2px solid #4c4}</style></head>
+<body>
+<div id="status">requesting…</div>
+<video id="v" autoplay playsinline muted disablepictureinpicture></video>
+<img id="snapshot" alt="browser-decoded frame">
+<script>
+const CAPTURE = new URLSearchParams(location.search).has("capture");
+
+async function report(msg) {
+  if (!CAPTURE) return;
+  try { await fetch("/save-error", { method: "POST", body: msg }); } catch (_) {}
+}
+const st = document.getElementById("status");
+(async () => {
+  try {
+    let stream;
+    let names = "";
+    if (CAPTURE) {
+      const cams = (await navigator.mediaDevices.enumerateDevices())
+        .filter(d => d.kind === "videoinput");
+      await report(`cams: ${cams.map(c => c.label || "(unlabeled)").join(" | ")}`);
+      const want = cams.find(d => /huddly\s+l1/i.test(d.label))
+        || cams.find(d => /huddly/i.test(d.label));
+      if (!want?.deviceId) {
+        st.textContent = "NO HUDDLY CAMERA IN BROWSER ENUM";
+        await report("NO HUDDLY CAMERA IN BROWSER ENUM");
+        return;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { deviceId: { exact: want.deviceId } }
+      });
+    } else {
+      const cams = (await navigator.mediaDevices.enumerateDevices())
+        .filter(d => d.kind === "videoinput");
+      names = cams.map(d => d.label || "(unlabeled)").join(", ");
+      document.title = `step: ${cams.length} cams`;
+      const want = cams.find(d => /huddly\s+l1/i.test(d.label))
+        || cams.find(d => /huddly/i.test(d.label)) || cams[0];
+      if (!want) { st.textContent = "NO VIDEO DEVICES SEEN"; await report("NO VIDEO DEVICES SEEN"); return; }
+
+      document.title = `step: gum -> ${want.label || "cam"}`;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            deviceId: want.deviceId ? { ideal: want.deviceId } : undefined,
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          }
+        });
+      } catch (e) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      }
+    }
+    const v = document.getElementById("v");
+    v.disablePictureInPicture = true;
+    v.srcObject = stream;
+    await v.play();
+    const track = stream.getVideoTracks()[0];
+    const s = track.getSettings();
+
+    // A frozen source opens fine but renders nothing — count real frames.
+    let frames = 0;
+    const count = () => { frames++; v.requestVideoFrameCallback(count); };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(count);
+    await new Promise(r => setTimeout(r, 3000));
+    if (v.requestVideoFrameCallback && frames === 0) {
+      st.textContent = `FAIL: ${track.label} opened but delivers 0 frames (frozen)`;
+      document.title = `FAIL 0 frames ${track.label}`;
+      await report(`FAIL 0 frames ${track.label}`);
+      return;
+    }
+    st.textContent = `LIVE: ${track.label} @ ${s.width}x${s.height} (~${Math.round(frames / 3)} fps)\ncameras: ${names}`;
+    document.title = `OK ${track.label} ${s.width}x${s.height} ${Math.round(frames / 3)}fps`;
+
+    // capture=1: hand the decoded frame to capture-browser-sanity-screenshot.py
+    if (new URLSearchParams(location.search).has("capture")) {
+      const c = document.createElement("canvas");
+      c.width = v.videoWidth || s.width || 1280;
+      c.height = v.videoHeight || s.height || 720;
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(b => b && fetch("/save-frame", { method: "POST", body: b }), "image/png");
+    }
+    if (CAPTURE) await saveBrowserFrame(v);
+  } catch (e) {
+    const name = e.name ? `${e.name}: ` : "";
+    st.textContent = "FAIL: " + name + e.message;
+    document.title = "FAIL " + (e.name || "") + " " + e.message;
+    await report("FAIL: " + name + e.message);
+  }
+})();
+
+async function saveBrowserFrame(v) {
+  for (let i = 0; i < 50 && !v.videoWidth; i++) {
+    await new Promise(r => setTimeout(r, 100));
+  }
+  let frames = 0;
+  if (v.requestVideoFrameCallback) {
+    await new Promise(r => {
+      const tick = () => {
+        frames++;
+        if (frames >= 15) return r();
+        v.requestVideoFrameCallback(tick);
+      };
+      v.requestVideoFrameCallback(tick);
+    });
+  } else {
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  const c = document.createElement("canvas");
+  c.width = v.videoWidth;
+  c.height = v.videoHeight;
+  c.getContext("2d").drawImage(v, 0, 0);
+  const snap = document.getElementById("snapshot");
+  snap.src = c.toDataURL("image/png");
+  snap.style.display = "block";
+  const blob = await new Promise(r => c.toBlob(r, "image/png"));
+  if (!blob) { await report("canvas toBlob failed"); return; }
+  await fetch("/save-frame", { method: "POST", body: blob });
+  const label = v.srcObject?.getVideoTracks?.()?.[0]?.label || "unknown";
+  document.title = `SAVED ${label} ${c.width}x${c.height}`;
+  await report(`SAVED ${label} ${c.width}x${c.height} frames=${frames}`);
+}
+</script>
+</body>
+</html>

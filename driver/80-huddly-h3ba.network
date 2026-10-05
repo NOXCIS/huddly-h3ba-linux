@@ -1,0 +1,14 @@
+# Huddly H3BA (2bd9:ba5e) creates a lan78xx interface to the PoE camera.
+# The camera uses link-local IPv4 (169.254.0.0/16); assign a host address so
+# WS-Discovery, gRPC, and RTSP work after plug-in.
+[Match]
+Property=ID_VENDOR_ID=2bd9
+Property=ID_MODEL_ID=ba5e
+
+[Network]
+LinkLocalAddressing=no
+Address=169.254.1.1/16
+IPv6AcceptRA=no
+
+[Link]
+RequiredForOnline=no
