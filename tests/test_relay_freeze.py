@@ -6,8 +6,10 @@ import importlib.util
 import io
 import random
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO_TOOLS = Path(__file__).resolve().parents[1] / "tools"
 sys.path.insert(0, str(REPO_TOOLS))
@@ -75,6 +77,20 @@ class TestFrameReaderFreeze(unittest.TestCase):
     fps, age = reader.metrics()
     self.assertEqual(fps, 0.0)
     self.assertGreaterEqual(age, 0.0)
+
+
+class TestAdvertisedFormat(unittest.TestCase):
+  def test_roundtrip(self) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+      path = Path(tmp) / "loopback-format"
+      with mock.patch.object(relay, "FORMAT_PATH", path):
+        self.assertEqual(relay.load_advertised_format(), "")
+        relay.save_advertised_format("1920x1080")
+        self.assertEqual(relay.load_advertised_format(), "1920x1080")
+
+  def test_save_is_best_effort(self) -> None:
+    with mock.patch.object(relay, "FORMAT_PATH", Path("/nonexistent/x")):
+      relay.save_advertised_format("1920x1080")  # must not raise
 
 
 if __name__ == "__main__":

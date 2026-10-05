@@ -30,6 +30,7 @@ from pathlib import Path
 
 from h3ba_frame import frame_quality
 from h3ba_session import (
+    RUN_DIR,
     SessionLease,
     get_backoff,
     record_session_end,
@@ -57,6 +58,26 @@ JPEG_Q = os.environ.get("H3BA_JPEG_Q", "3")
 # buffer when it wedges, and ffmpeg re-writes its last encoded frame when
 # the RTSP session dies — both are invisible to arrival counters.
 FREEZE_DUP_FRAMES = int(os.environ.get("H3BA_FREEZE_FRAMES", "90"))
+# Last loopback format the desktop monitors were refreshed for. PipeWire
+# caches the v4l2 node's formats: if the producer switches resolution and
+# nothing re-enumerates, apps keep capturing with the old geometry and the
+# picture tears (1080p buffers read as 720p).
+FORMAT_PATH = RUN_DIR / "loopback-format"
+
+
+def load_advertised_format() -> str:
+    try:
+        return FORMAT_PATH.read_text().strip()
+    except OSError:
+        return ""
+
+
+def save_advertised_format(fmt: str) -> None:
+    try:
+        FORMAT_PATH.write_text(fmt + "\n")
+    except OSError:
+        pass
+
 
 running = True
 
@@ -450,6 +471,8 @@ class RelaySupervisor:
         self._last_raw_at = 0.0
         self._stall_restarts = 0
         self._last_fps_log_at = 0.0
+        self._advertised_format = load_advertised_format()
+        self._format_changed = False
         self._notified_devices: set[str] = set()
         self._current_ip = ""
         self._http_server: http.server.ThreadingHTTPServer | None = None
@@ -578,6 +601,12 @@ class RelaySupervisor:
         self._last_raw_count = 0
         self._stall_restarts = 0
         self._last_fps_log_at = self._session_started_at
+        fmt = f"{self.width}x{self.height}"
+        if not self._advertised_format:
+            self._advertised_format = fmt
+            save_advertised_format(fmt)
+        elif fmt != self._advertised_format:
+            self._format_changed = True
 
     def _stop_pipeline(self, record_end: bool = True) -> float:
         """Stop ffmpeg; optionally record session end for cooldown ladder."""
@@ -696,8 +725,20 @@ class RelaySupervisor:
                 relay_pids = relay_pids | {self.child.pid}
             if self._mirror is not None and self._mirror.pid is not None:
                 relay_pids = relay_pids | {self._mirror.pid}
-            if device not in self._notified_devices and not device_in_use(device, relay_pids):
+            if self._format_changed or (
+                device not in self._notified_devices
+                and not device_in_use(device, relay_pids)
+            ):
+                if self._format_changed:
+                    log(
+                        f"loopback format now {self.width}x{self.height}; "
+                        "refreshing desktop camera monitors"
+                    )
                 notify_desktop(device)
+                if self._format_changed:
+                    self._format_changed = False
+                    self._advertised_format = f"{self.width}x{self.height}"
+                    save_advertised_format(self._advertised_format)
             self._notified_devices.add(device)
             self.state = State.STREAMING
         else:

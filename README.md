@@ -171,6 +171,28 @@ Browser view without opening a second RTSP session:
 ./tests/rtsp-browser-view.py --standalone   # direct RTSP (stop relay first)
 ```
 
+### Known pitfall: torn picture after changing the relay resolution
+
+PipeWire caches the V4L2 node's advertised format. If the producer (the mirror
+ffmpeg) switches size while the desktop keeps its old view, apps capture with
+stale geometry: 1080p YUYV frames read as 1280x720 come out sheared and
+visually doubled at a healthy 30fps — broken picture, fine frame rate. The
+scan order matters too: a monitor scan that runs *before* the mirror applies
+the new format caches the previous size.
+
+`h3ba-relay-supervisor.py` remembers the format it last advertised
+(`/run/huddly-h3ba/loopback-format`) and forces a `notify_desktop()` rescan
+when `H3BA_WIDTH`/`H3BA_HEIGHT` change, even while a client is streaming. If
+you still end up with a torn picture, repair it in this order:
+
+```bash
+# close the camera app, then:
+sudo systemctl restart h3ba-relay            # mirror re-applies the new format
+sleep 5                                      # wait for the mirror to be streaming
+systemctl --user restart pipewire wireplumber # enumeration now sees the new size
+# reopen the camera app
+```
+
 ### Known pitfall: camera drops RTSP sessions that reconnect too fast
 
 The camera's RTSP server (gst-rtsp-server) serves a single session and

@@ -112,6 +112,15 @@ Field lessons (2026-10-05):
   noise): if a fresh session still replays one frame, it is the camera
   wedge. The supervisor should do this content check itself, not count
   frames.
+- **Changing resolution needs a monitor rescan, in the right order.**
+  PipeWire caches the v4l2 node's format. After a size change, apps that keep
+  their old view read 1080p YUYV as 1280x720: the picture tears and appears
+  doubled while the frame rate stays a healthy 30fps. A scan that races ahead
+  of the producer's `S_FMT` caches the old size just the same. The supervisor
+  persists the advertised format in `/run/huddly-h3ba/loopback-format` and
+  forces `notify_desktop()` when it changes; manual repair order: close the
+  app, restart the relay (mirror applies the new format), then restart
+  pipewire+wireplumber (enumeration sees it), then reopen the app.
 - **There is a software reset after all: gRPC `Reset` on port 50051.**
   Contrary to the earlier "only 554 answers" note, `169.254.245.227:50051`
   accepts gRPC. `huddly.HuddlyService/Reset` (empty request → `DeviceStatus`,
