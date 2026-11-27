@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-REPO_TOOLS = Path(__file__).resolve().parents[1] / "tools"
+REPO_TOOLS = Path(__file__).resolve().parents[1] / "archive" / "pre-rust-python-tools"
 sys.path.insert(0, str(REPO_TOOLS))
 
 from PIL import Image  # noqa: E402

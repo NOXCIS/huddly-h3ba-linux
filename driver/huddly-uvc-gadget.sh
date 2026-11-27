@@ -8,7 +8,7 @@
 #
 #   2bd9:ba60 Huddly L1 (H3BA virtual UVC)
 #
-# Video path: h3ba-relay -> MJPEG -> h3ba-uvc-gadget-feed.py (gadget /dev/videoX)
+# Video path: h3ba-relay -> MJPEG -> huddly-uvc-feed (gadget /dev/videoX)
 #             -> usb_f_uvcbulk -> dummy_hcd -> uvcvideo -> /dev/videoY (apps)
 set -euo pipefail
 
@@ -185,7 +185,7 @@ fi
 echo "$UDC" > UDC
 
 # The function binds deactivated (bind_deactivated): the gadget pullup stays
-# down, and uvc_function_connect() only fires when h3ba-uvc-gadget-feed.py
+# down, and uvc_function_connect() only fires when huddly-uvc-feed
 # opens the gadget V4L2 node and subscribes to UVC events. Enumeration
 # (and its appearance in lsusb) is therefore expected *after* the feeder
 # starts, not here.
@@ -195,5 +195,5 @@ lsusb | grep -q "2bd9:ba60" && {
     log "OK: virtual UVC camera visible in lsusb"
 } || {
     log "gadget bound to $UDC (state: $STATE) — device enumerates once"
-    log "h3ba-uvc-gadget-feed.py opens $DIR/functions/$FUNC (see README)"
+    log "huddly-uvc-feed opens $DIR/functions/$FUNC (see README)"
 }

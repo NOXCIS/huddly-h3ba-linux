@@ -30,7 +30,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-REPO_TOOLS = Path(__file__).resolve().parents[1] / "tools"
+REPO_TOOLS = Path(__file__).resolve().parents[1] / "archive" / "pre-rust-python-tools"
 LIB = Path("/usr/local/lib/huddly-h3ba")
 RELAY_URL = "http://127.0.0.1:8766"
 PORT = 8767

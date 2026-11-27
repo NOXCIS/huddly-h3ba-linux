@@ -38,7 +38,7 @@ Setup (`driver/huddly-uvc-gadget.sh`, idempotent):
 The function binds **deactivated**: the USB pullup stays down and the device
 does not enumerate yet. That happens when the gadget-side app starts.
 
-## The gadget-side app: `h3ba-uvc-gadget-feed.py`
+## The gadget-side app: `huddly-uvc-feed` (Rust; formerly `h3ba-uvc-gadget-feed.py`)
 
 The UVC gadget V4L2 node (`/dev/video*` with driver `g_uvc`) is a *video
 output* device with the standard UVC gadget contract:

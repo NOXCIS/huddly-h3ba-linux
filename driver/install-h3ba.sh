@@ -4,7 +4,8 @@
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-TOOLS="$(dirname "$DIR")/tools"
+ROOT="$(dirname "$DIR")"
+RUST_DIR="$ROOT/rust"
 
 if [[ $EUID -ne 0 ]]; then
   echo "Run as root: sudo $0" >&2
@@ -52,12 +53,25 @@ else
   echo "Warning: $SRC missing — skipping virtual UVC gadget" >&2
 fi
 
-echo "Installing plug-and-play relay service..."
+echo "Building huddly-agent (Rust userspace)..."
 LIB_DIR=/usr/local/lib/huddly-h3ba
 install -d "$LIB_DIR"
-install -Dm755 "$TOOLS/h3ba-relay-supervisor.py" \
-  "$TOOLS/h3ba_session.py" "$TOOLS/h3ba_frame.py" \
-  "$TOOLS/h3ba_discover.py" "$TOOLS/h3ba_stream.py" "$LIB_DIR/"
+export PATH="${HOME}/.cargo/bin:${PATH}"
+if [[ ! -x "$RUST_DIR/target/release/huddly-agent" ]]; then
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "Error: cargo not found. Install Rust or run driver/bootstrap-h3ba.sh" >&2
+    exit 1
+  fi
+  (cd "$RUST_DIR" && cargo build --release)
+fi
+install -Dm755 "$RUST_DIR/target/release/huddly-agent" "$LIB_DIR/huddly-agent"
+ln -sfn huddly-agent "$LIB_DIR/h3ba-relay"
+ln -sfn huddly-agent "$LIB_DIR/huddly-uvc-feed"
+ln -sfn huddly-agent "$LIB_DIR/h3ba-discover"
+ln -sfn huddly-agent "$LIB_DIR/h3ba-stream"
+install -Dm644 "$ROOT/README.md" "$LIB_DIR/README.md"
+
+echo "Installing plug-and-play relay service..."
 install -Dm644 "$DIR/h3ba-relay.service" /etc/systemd/system/h3ba-relay.service
 systemctl daemon-reload
 systemctl enable --now h3ba-relay.service 2>/dev/null || \
@@ -65,7 +79,6 @@ systemctl enable --now h3ba-relay.service 2>/dev/null || \
 
 echo "Installing virtual UVC gadget service..."
 install -Dm755 "$DIR/huddly-uvc-gadget.sh" "$LIB_DIR/"
-install -Dm755 "$TOOLS/h3ba-uvc-gadget-feed.py" "$LIB_DIR/"
 install -Dm644 "$DIR/huddly-uvc-gadget.service" \
   /etc/systemd/system/huddly-uvc-gadget.service
 systemctl daemon-reload

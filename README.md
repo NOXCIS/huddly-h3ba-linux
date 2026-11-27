@@ -47,8 +47,9 @@ cheese
 After a one-time setup, no commands are needed — ever:
 
 ```bash
-sudo apt install dkms linux-headers-amd64 v4l2loopback-dkms v4l-utils ffmpeg python3-pil
-sudo driver/install-h3ba.sh          # driver + network + relay + loopback config
+sudo apt install dkms linux-headers-amd64 v4l2loopback-dkms v4l-utils ffmpeg
+# cargo + build-essential required to build huddly-agent (or use bootstrap)
+sudo driver/install-h3ba.sh          # driver + network + Rust relay + loopback config
 sudo mokutil --import /var/lib/dkms/mok.pub && sudo reboot   # Secure Boot only
 ```
 
@@ -93,7 +94,7 @@ that happens. Acceptance checks:
 ```bash
 ./tests/relay-fps-check.py                            # 15s window, >= 20 fps
 ./tests/relay-fps-check.py --seconds 60 --min-fps 25  # longer soak
-python3 -m unittest discover tests                    # unit suites
+(cd rust && cargo test)                               # session + frame unit suites
 ```
 
 `h3ba-relay` reads these environment variables (set them in
@@ -151,7 +152,7 @@ exists**, so with `exclusive_caps=1` udev snapshots
 output-only node. When the relay later flips caps to capture, nothing rescans:
 GStreamer-based apps delegate their device list to PipeWire, so Cheese/browsers
 never see "Huddly L1" even though direct openers (ffmpeg, anything reading
-/dev/video10 itself) work fine. `h3ba-relay-supervisor.py` fires a udev change
+/dev/video10 itself) work fine. `h3ba-relay` fires a udev change
 event and restarts the user session's PipeWire only when the loopback has no
 consumer yet (`notify_desktop`) — restarting it unconditionally on every
 pipeline restart tears down active camera clients and was itself the cause of
@@ -180,7 +181,7 @@ visually doubled at a healthy 30fps — broken picture, fine frame rate. The
 scan order matters too: a monitor scan that runs *before* the mirror applies
 the new format caches the previous size.
 
-`h3ba-relay-supervisor.py` remembers the format it last advertised
+`h3ba-relay` remembers the format it last advertised
 (`/run/huddly-h3ba/loopback-format`) and forces a `notify_desktop()` rescan
 when `H3BA_WIDTH`/`H3BA_HEIGHT` change, even while a client is streaming. If
 you still end up with a torn picture, repair it in this order:
@@ -202,7 +203,7 @@ streams indefinitely. A fixed reconnect cadence therefore produces an endless
 few-seconds-live / minute-frozen loop that looks exactly like a static image
 in Cheese.
 
-`h3ba-relay-supervisor.py` measures each session's data lifetime and
+`h3ba-relay` measures each session's data lifetime and
 escalates its reconnect wait (30s → 120s → 480s → 600s cap) until a session
 sticks; a healthy run resets to immediate retries. Shared state in
 `/run/huddly-h3ba/session.json` ensures all tools respect the same ladder.
@@ -238,7 +239,8 @@ gst-launch-1.0 -q pipewiresrc target-object=<id> ! videoconvert \
 ```bash
 ls /sys/bus/usb/drivers/lan78xx/     # should list <bus>-<port>:1.0
 ip -br link | grep -E 'huddly|enx'   # interface UP, LOWER_UP when camera connected
-python3 tools/h3ba_discover.py       # prints camera IP, e.g. 169.254.73.50
+h3ba-discover                        # prints camera IP, e.g. 169.254.73.50
+# (symlink under /usr/local/lib/huddly-h3ba/ after install)
 v4l2-ctl --list-devices              # "Huddly L1" once loopback relay runs
 ```
 
@@ -303,34 +305,23 @@ echo 2bd9 ba5e | sudo tee /sys/bus/usb/drivers/lan78xx/new_id
 ## Project layout
 
 ```
+rust/
+  huddly-agent/             # Rust userspace (relay, discover, stream, UVC feed)
 driver/
-  bootstrap-h3ba.sh     # apt deps + install-h3ba.sh (recommended)
-  install-h3ba.sh       # Install script
-  h3ba-relay.service  # systemd unit (installed to /etc/systemd/system/)
-  huddly-uvc-gadget.sh       # configfs setup for the virtual UVC gadget
-  huddly-uvc-gadget.service  # systemd unit for the gadget + feeder
-  uvc-bulk/                  # usb_f_uvcbulk DKMS sources (bulk UVC gadget)
-    patches/                 # the actual kernel patch
-  huddly-h3ba.conf    # modprobe.d snippet (lan78xx new_id)
-  v4l2loopback-huddly.conf   # modprobe.d: video10 / Huddly L1
-  huddly-v4l2loopback.conf   # modules-load.d
-  99-huddly-h3ba.rules
-  80-huddly-h3ba.network
-  huddly-h3ba.nmconnection
-  huddly_h3ba.c       # Legacy RE skeleton (superseded by lan78xx)
-tools/
-  h3ba-relay-supervisor.py  # Sole RTSP owner; ffmpeg -> v4l2 + MJPEG HTTP
-  h3ba-uvc-gadget-feed.py   # Gadget-side app: MJPEG -> UVC gadget V4L2 node
-  h3ba_frame.py             # JPEG frame quality checks (histogram-based)
-  h3ba_session.py           # Shared session lease + reconnect cooldown
-  h3ba_discover.py          # WS-Discovery client
-  h3ba_stream.py            # gRPC GetVideoFormats -> RTSP URL
+  bootstrap-h3ba.sh         # apt deps + cargo + install-h3ba.sh (recommended)
+  install-h3ba.sh           # Install script (builds/installs huddly-agent)
+  h3ba-relay.service        # systemd unit → /usr/local/lib/huddly-h3ba/h3ba-relay
+  huddly-uvc-gadget.sh      # configfs setup for the virtual UVC gadget
+  huddly-uvc-gadget.service # systemd unit → huddly-uvc-feed
+  uvc-bulk/                 # usb_f_uvcbulk DKMS sources (bulk UVC gadget)
+  huddly-h3ba.conf          # modprobe.d snippet (lan78xx new_id)
+  v4l2loopback-huddly.conf  # modprobe.d: video10 / Huddly L1
+  …
+archive/pre-rust-python-tools/  # Former Python userspace (reference only)
 tests/
   rtsp-browser-view.py      # Browser viewer (relay consumer or --standalone)
   cam-sanity.py             # V4L2 device test
   relay-fps-check.py        # Acceptance: /status.json fps + frame counter
-  test_frame_quality.py     # Unit tests: quality verdicts, parity, speed
-  test_h3ba_session.py      # Unit tests: reconnect ladder
 docs/protocol-notes.md
 docs/virtual-uvc-gadget.md
 ```

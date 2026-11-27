@@ -115,7 +115,7 @@ def print_devices(devices: list[VideoDevice]) -> None:
     print("H3BA path: Huddly L1 loopback is OUTPUT until h3ba-relay feeds it.")
     print("  systemctl status h3ba-relay   journalctl -u h3ba-relay -n 30")
     print("H3SA path: USB Adapter is a normal UVC capture device (/dev/video0).")
-    print("RTSP direct (no V4L2): tools/h3ba-view.sh")
+    print("RTSP direct (no V4L2): curl http://127.0.0.1:8766/frame.jpg")
 
 
 def resolve_device(arg: str | None, devices: list[VideoDevice]) -> VideoDevice:
@@ -133,7 +133,7 @@ def resolve_device(arg: str | None, devices: list[VideoDevice]) -> VideoDevice:
                 return d
         sys.exit(
             "No capture device found. Use --list and pick -d /dev/videoN, "
-            "or start h3ba-relay for loopback / use tools/h3ba-view.sh for RTSP."
+            "or start h3ba-relay for loopback / curl http://127.0.0.1:8766/frame.jpg."
         )
     if arg.isdigit():
         want = int(arg)
@@ -272,7 +272,7 @@ def view(dev: VideoDevice, backend: str) -> None:
             f"WARNING: {dev.path} ({dev.name}) is not advertised as Video Capture.\n"
             "  Loopback sinks are often OUTPUT-only at the kernel level;\n"
             "  Cheese/Firefox may still work via exclusive_caps while ffplay/ffmpeg fail.\n"
-            "  Try: systemctl status h3ba-relay  or  tools/h3ba-view.sh for raw RTSP."
+            "  Try: systemctl status h3ba-relay  or  curl http://127.0.0.1:8766/status.json."
         )
     if backend == "opencv":
         view_opencv(dev.path)

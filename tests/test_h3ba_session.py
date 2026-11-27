@@ -12,7 +12,7 @@ from unittest import mock
 # Import with patched paths so tests don't need /run/huddly-h3ba.
 import sys
 
-REPO_TOOLS = Path(__file__).resolve().parents[1] / "tools"
+REPO_TOOLS = Path(__file__).resolve().parents[1] / "archive" / "pre-rust-python-tools"
 sys.path.insert(0, str(REPO_TOOLS))
 
 import h3ba_session as sess  # noqa: E402

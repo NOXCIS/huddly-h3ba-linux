@@ -8,7 +8,7 @@ ConditionPathExists=/usr/src/huddly-uvcbulk-0.1/dkms.conf
 [Service]
 Type=simple
 ExecStartPre=/usr/local/lib/huddly-h3ba/huddly-uvc-gadget.sh
-ExecStart=/usr/bin/python3 -u /usr/local/lib/huddly-h3ba/h3ba-uvc-gadget-feed.py
+ExecStart=/usr/local/lib/huddly-h3ba/huddly-uvc-feed
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=30

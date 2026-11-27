@@ -9,7 +9,7 @@ Wants=network.target
 [Service]
 Type=simple
 RuntimeDirectory=huddly-h3ba
-ExecStart=/usr/bin/python3 /usr/local/lib/huddly-h3ba/h3ba-relay-supervisor.py
+ExecStart=/usr/local/lib/huddly-h3ba/h3ba-relay
 Environment=H3BA_WIDTH=1920
 Environment=H3BA_HEIGHT=1080
 Environment=H3BA_FPS=30
