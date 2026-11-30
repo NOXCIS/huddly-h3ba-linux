@@ -2,6 +2,12 @@
 
 Linux support for the **Huddly Network Adapter** (model **H3BA**, USB `2bd9:ba5e`).
 
+For anyone running the H3BA / L1 stack on a custom Linux host: USB-ID bind,
+RTSP → v4l2loopback relay, and an optional virtual UVC gadget.
+
+Userspace and tooling are **MIT**. Kernel module / `uvc-bulk` DKMS bits follow
+**GPL-2.0** as required by the Linux kernel.
+
 ## Status: working
 
 The H3BA is a **Microchip LAN7800** USB-Ethernet bridge (confirmed from Huddly's Windows
